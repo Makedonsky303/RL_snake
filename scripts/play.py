@@ -1,7 +1,8 @@
-"""Play Snake yourself, or watch a random agent.
+"""Play Snake yourself, or watch a baseline agent.
 
     python scripts/play.py                 # you play: arrow keys, Esc to quit
     python scripts/play.py --agent random  # watch a random agent
+    python scripts/play.py --agent greedy  # watch the greedy baseline
     python scripts/play.py --size 15 --fps 8
 """
 
@@ -14,6 +15,7 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from snake_rl import SnakeEnv  # noqa: E402
+from snake_rl.agents import GreedyAgent, RandomAgent  # noqa: E402
 from snake_rl.core import DOWN, LEFT, RIGHT, UP  # noqa: E402
 
 KEY_TO_DIR = {pygame.K_UP: UP, pygame.K_RIGHT: RIGHT, pygame.K_DOWN: DOWN, pygame.K_LEFT: LEFT}
@@ -23,7 +25,7 @@ DIFF_TO_ACTION = {0: 0, 1: 1, 3: 2}
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agent", choices=["human", "random"], default="human")
+    parser.add_argument("--agent", choices=["human", "random", "greedy"], default="human")
     parser.add_argument("--size", type=int, default=10)
     parser.add_argument("--fps", type=int, default=8)
     parser.add_argument("--episodes", type=int, default=5)
@@ -33,10 +35,11 @@ def main() -> None:
     SnakeEnv.metadata["render_fps"] = args.fps
     env = SnakeEnv(grid_size=args.size, obs_mode="features", render_mode="human")
     rng = np.random.default_rng(args.seed)
+    agents = {"random": RandomAgent(), "greedy": GreedyAgent()}
 
     for ep in range(args.episodes):
-        env.reset(seed=args.seed + ep)
-        done, action = False, 0
+        obs, _ = env.reset(seed=args.seed + ep)
+        done = False
         while not done:
             action = 0
             for event in pygame.event.get():
@@ -48,9 +51,9 @@ def main() -> None:
                 if args.agent == "human" and event.type == pygame.KEYDOWN and event.key in KEY_TO_DIR:
                     diff = (KEY_TO_DIR[event.key] - int(env.core.direction[0])) % 4
                     action = DIFF_TO_ACTION.get(diff, 0)
-            if args.agent == "random":
-                action = int(rng.integers(3))
-            _, _, term, trunc, info = env.step(action)
+            if args.agent in agents:
+                action = int(agents[args.agent].act(obs, rng))
+            obs, _, term, trunc, info = env.step(action)
             done = term or trunc
         print(f"episode {ep}: score={info['score']} steps={info['steps']} "
               f"cause={info['death_cause']}")
