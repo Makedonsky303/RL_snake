@@ -67,12 +67,24 @@ All rules live in `snake_rl/core.py` (`SnakeCore`), which steps a batch of board
 
 Reproducibility: `SnakeEnv.reset(seed=...)` and `VecSnakeEnv(seed=...)` fully determine food placement; tests check identical rollouts for identical seeds.
 
+## Baselines
+
+```bash
+python scripts/evaluate_baselines.py --episodes 300 --seeds 0 1 2
+```
+
+`snake_rl.agents` includes `RandomAgent` and `GreedyAgent` (feature-based: moves
+toward food, avoids immediate danger).
+
 ## Layout
 
 ```
 snake_rl/core.py      game rules, observations, rendering (vectorized)
 snake_rl/env.py       SnakeEnv (gymnasium.Env) and VecSnakeEnv
+snake_rl/agents/      baselines + shared evaluation helpers
 tests/test_env.py     rules, observations, shaping, seeding, API checks
+tests/test_agents.py  baseline agent checks
 scripts/play.py       keyboard play / watch an agent
 scripts/benchmark.py  steps per second per observation mode
+scripts/evaluate_baselines.py  baseline evaluation
 ```
