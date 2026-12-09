@@ -30,3 +30,8 @@ Thumbs.db
 
 # Local tool/runtime artifacts
 .github/
+
+# Training outputs (models, q-tables, logs)
+runs/
+*.pt
+*.npy

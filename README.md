@@ -86,17 +86,38 @@ python scripts/play.py --agent q_learning --q-table runs/q.npy
 The Q-learning agent uses the 11-feature observation and a 2048 x 3 table. It
 bootstraps from `info["final_obs"]` on truncation, but not on true termination.
 
+## Double DQN
+
+```bash
+python scripts/train_ddqn.py --steps 50000 --n-envs 32 --seeds 0 1 2 \
+    --save runs/ddqn.pt --out runs/ddqn_results.json
+python scripts/play.py --agent ddqn --model runs/ddqn.pt
+```
+
+Double DQN uses the 4-channel grid observation and a small CNN (PyTorch, CPU
+friendly). The replay buffer stores `info["final_obs"]` as the next state and
+only blocks bootstrapping on true termination (truncation bootstraps). The
+target is `r + gamma * Q_target(s', argmax_a Q_online(s', a))`.
+
 ## Layout
 
 ```
 snake_rl/core.py      game rules, observations, rendering (vectorized)
 snake_rl/env.py       SnakeEnv (gymnasium.Env) and VecSnakeEnv
-snake_rl/agents/      baselines + Q-learning + shared evaluation helpers
+snake_rl/agents/      baselines + Q-learning + DDQN + shared helpers
+  common.py           seeding, EpisodeStats, evaluate(), evaluate_seeds()
+  baselines.py        RandomAgent, GreedyAgent
+  q_learning.py       tabular Q-learning
+  networks.py         QNetwork CNN
+  replay_buffer.py    fixed-size replay buffer
+  ddqn.py             Double DQN agent + training loop
 tests/test_env.py     rules, observations, shaping, seeding, API checks
 tests/test_agents.py  baseline agent checks
 tests/test_q_learning.py  tabular Q-learning checks
-scripts/play.py       keyboard play / watch an agent (including Q-learning)
+tests/test_ddqn.py    replay buffer, DDQN act/smoke training
+scripts/play.py       keyboard play / watch an agent (including Q-learning, DDQN)
 scripts/benchmark.py  steps per second per observation mode
 scripts/evaluate_baselines.py  baseline evaluation
 scripts/train_q_learning.py  Q-learning training + evaluation
+scripts/train_ddqn.py  DDQN training + evaluation
 ```
