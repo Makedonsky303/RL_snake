@@ -1,0 +1,61 @@
+"""Play Snake yourself, or watch a random agent.
+
+    python scripts/play.py                 # you play: arrow keys, Esc to quit
+    python scripts/play.py --agent random  # watch a random agent
+    python scripts/play.py --size 15 --fps 8
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pygame
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from snake_rl import SnakeEnv  # noqa: E402
+from snake_rl.core import DOWN, LEFT, RIGHT, UP  # noqa: E402
+
+KEY_TO_DIR = {pygame.K_UP: UP, pygame.K_RIGHT: RIGHT, pygame.K_DOWN: DOWN, pygame.K_LEFT: LEFT}
+# (target - current) % 4 -> relative action; reversing (2) is ignored.
+DIFF_TO_ACTION = {0: 0, 1: 1, 3: 2}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--agent", choices=["human", "random"], default="human")
+    parser.add_argument("--size", type=int, default=10)
+    parser.add_argument("--fps", type=int, default=8)
+    parser.add_argument("--episodes", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args()
+
+    SnakeEnv.metadata["render_fps"] = args.fps
+    env = SnakeEnv(grid_size=args.size, obs_mode="features", render_mode="human")
+    rng = np.random.default_rng(args.seed)
+
+    for ep in range(args.episodes):
+        env.reset(seed=args.seed + ep)
+        done, action = False, 0
+        while not done:
+            action = 0
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT or (
+                    event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+                ):
+                    env.close()
+                    return
+                if args.agent == "human" and event.type == pygame.KEYDOWN and event.key in KEY_TO_DIR:
+                    diff = (KEY_TO_DIR[event.key] - int(env.core.direction[0])) % 4
+                    action = DIFF_TO_ACTION.get(diff, 0)
+            if args.agent == "random":
+                action = int(rng.integers(3))
+            _, _, term, trunc, info = env.step(action)
+            done = term or trunc
+        print(f"episode {ep}: score={info['score']} steps={info['steps']} "
+              f"cause={info['death_cause']}")
+    env.close()
+
+
+if __name__ == "__main__":
+    main()
