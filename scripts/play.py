@@ -1,8 +1,9 @@
-"""Play Snake yourself, or watch a baseline agent.
+"""Play Snake yourself, or watch an agent.
 
     python scripts/play.py                 # you play: arrow keys, Esc to quit
     python scripts/play.py --agent random  # watch a random agent
     python scripts/play.py --agent greedy  # watch the greedy baseline
+    python scripts/play.py --agent q_learning --q-table runs/q.npy
     python scripts/play.py --size 15 --fps 8
 """
 
@@ -16,6 +17,7 @@ import pygame
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from snake_rl import SnakeEnv  # noqa: E402
 from snake_rl.agents import GreedyAgent, RandomAgent  # noqa: E402
+from snake_rl.agents.q_learning import QLearningAgent, QLearningConfig, train_q_learning  # noqa: E402
 from snake_rl.core import DOWN, LEFT, RIGHT, UP  # noqa: E402
 
 KEY_TO_DIR = {pygame.K_UP: UP, pygame.K_RIGHT: RIGHT, pygame.K_DOWN: DOWN, pygame.K_LEFT: LEFT}
@@ -25,17 +27,29 @@ DIFF_TO_ACTION = {0: 0, 1: 1, 3: 2}
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agent", choices=["human", "random", "greedy"], default="human")
+    parser.add_argument("--agent", choices=["human", "random", "greedy", "q_learning"], default="human")
     parser.add_argument("--size", type=int, default=10)
     parser.add_argument("--fps", type=int, default=8)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--q-table", type=Path, default=None, help="Path to saved .npy Q-table")
+    parser.add_argument("--train-steps", type=int, default=10_000, help="Train steps when no --q-table is given")
+    parser.add_argument("--n-envs", type=int, default=32)
     args = parser.parse_args()
 
     SnakeEnv.metadata["render_fps"] = args.fps
     env = SnakeEnv(grid_size=args.size, obs_mode="features", render_mode="human")
     rng = np.random.default_rng(args.seed)
     agents = {"random": RandomAgent(), "greedy": GreedyAgent()}
+    if args.agent == "q_learning":
+        if args.q_table is not None:
+            q_agent = QLearningAgent.load(args.q_table)
+            print(f"loaded q-table {args.q_table}")
+        else:
+            cfg = QLearningConfig(episodes_steps=args.train_steps, n_envs=args.n_envs, grid_size=args.size, seed=args.seed)
+            q_agent, history = train_q_learning(cfg)
+            print(f"trained q-learning: {len(history)} episodes over {args.train_steps} steps")
+        agents["q_learning"] = q_agent
 
     for ep in range(args.episodes):
         obs, _ = env.reset(seed=args.seed + ep)

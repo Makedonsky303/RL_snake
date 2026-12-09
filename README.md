@@ -76,15 +76,27 @@ python scripts/evaluate_baselines.py --episodes 300 --seeds 0 1 2
 `snake_rl.agents` includes `RandomAgent` and `GreedyAgent` (feature-based: moves
 toward food, avoids immediate danger).
 
+## Tabular Q-learning
+
+```bash
+python scripts/train_q_learning.py --steps 10000 --n-envs 32 --seeds 0 1 2
+python scripts/play.py --agent q_learning --q-table runs/q.npy
+```
+
+The Q-learning agent uses the 11-feature observation and a 2048 x 3 table. It
+bootstraps from `info["final_obs"]` on truncation, but not on true termination.
+
 ## Layout
 
 ```
 snake_rl/core.py      game rules, observations, rendering (vectorized)
 snake_rl/env.py       SnakeEnv (gymnasium.Env) and VecSnakeEnv
-snake_rl/agents/      baselines + shared evaluation helpers
+snake_rl/agents/      baselines + Q-learning + shared evaluation helpers
 tests/test_env.py     rules, observations, shaping, seeding, API checks
 tests/test_agents.py  baseline agent checks
-scripts/play.py       keyboard play / watch an agent
+tests/test_q_learning.py  tabular Q-learning checks
+scripts/play.py       keyboard play / watch an agent (including Q-learning)
 scripts/benchmark.py  steps per second per observation mode
 scripts/evaluate_baselines.py  baseline evaluation
+scripts/train_q_learning.py  Q-learning training + evaluation
 ```
