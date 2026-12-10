@@ -3,6 +3,7 @@
 from .baselines import GreedyAgent, RandomAgent
 from .common import EpisodeStats, evaluate, evaluate_seeds, set_seed
 from .ddqn import DDQNAgent, DDQNConfig, train_ddqn
+from .ppo import PPOAgent, PPOConfig, train_ppo
 from .q_learning import QLearningAgent, QLearningConfig, train_q_learning
 
 __all__ = [
@@ -10,6 +11,8 @@ __all__ = [
     "DDQNConfig",
     "EpisodeStats",
     "GreedyAgent",
+    "PPOAgent",
+    "PPOConfig",
     "QLearningAgent",
     "QLearningConfig",
     "RandomAgent",
@@ -17,5 +20,6 @@ __all__ = [
     "evaluate_seeds",
     "set_seed",
     "train_ddqn",
+    "train_ppo",
     "train_q_learning",
 ]

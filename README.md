@@ -99,6 +99,19 @@ friendly). The replay buffer stores `info["final_obs"]` as the next state and
 only blocks bootstrapping on true termination (truncation bootstraps). The
 target is `r + gamma * Q_target(s', argmax_a Q_online(s', a))`.
 
+## PPO
+
+```bash
+python scripts/train_ppo.py --steps 200000 --n-envs 32 --seeds 0 1 2 \
+    --save runs/ppo.pt --out runs/ppo_results.json
+python scripts/play.py --agent ppo --model runs/ppo.pt
+```
+
+PPO uses the grid observation with a shared-trunk CNN actor-critic, GAE, and a
+clipped surrogate objective. Truncated episodes bootstrap the value from
+`info["final_obs"]`; terminated ones do not. Rollouts are collected across all
+vectorized envs and updated in shuffled minibatches for a few epochs.
+
 ## Layout
 
 ```
@@ -108,16 +121,19 @@ snake_rl/agents/      baselines + Q-learning + DDQN + shared helpers
   common.py           seeding, EpisodeStats, evaluate(), evaluate_seeds()
   baselines.py        RandomAgent, GreedyAgent
   q_learning.py       tabular Q-learning
-  networks.py         QNetwork CNN
+  networks.py         QNetwork CNN + ActorCritic CNN
   replay_buffer.py    fixed-size replay buffer
   ddqn.py             Double DQN agent + training loop
+  ppo.py              PPO agent, rollout buffer, GAE + update
 tests/test_env.py     rules, observations, shaping, seeding, API checks
 tests/test_agents.py  baseline agent checks
 tests/test_q_learning.py  tabular Q-learning checks
 tests/test_ddqn.py    replay buffer, DDQN act/smoke training
-scripts/play.py       keyboard play / watch an agent (including Q-learning, DDQN)
+tests/test_ppo.py     PPO act/smoke training
+scripts/play.py       keyboard play / watch an agent (Q-learning, DDQN, PPO)
 scripts/benchmark.py  steps per second per observation mode
 scripts/evaluate_baselines.py  baseline evaluation
 scripts/train_q_learning.py  Q-learning training + evaluation
 scripts/train_ddqn.py  DDQN training + evaluation
+scripts/train_ppo.py  PPO training + evaluation
 ```

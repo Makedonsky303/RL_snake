@@ -5,6 +5,7 @@
     python scripts/play.py --agent greedy  # watch the greedy baseline
     python scripts/play.py --agent q_learning --q-table runs/q.npy
     python scripts/play.py --agent ddqn --model runs/ddqn.pt
+    python scripts/play.py --agent ppo --model runs/ppo.pt
     python scripts/play.py --size 15 --fps 8
 """
 
@@ -20,6 +21,7 @@ from snake_rl import SnakeEnv  # noqa: E402
 from snake_rl.agents import GreedyAgent, RandomAgent  # noqa: E402
 from snake_rl.agents.q_learning import QLearningAgent, QLearningConfig, train_q_learning  # noqa: E402
 from snake_rl.agents.ddqn import DDQNAgent, DDQNConfig, train_ddqn  # noqa: E402
+from snake_rl.agents.ppo import PPOAgent, PPOConfig, train_ppo  # noqa: E402
 from snake_rl.core import DOWN, LEFT, RIGHT, UP  # noqa: E402
 
 KEY_TO_DIR = {pygame.K_UP: UP, pygame.K_RIGHT: RIGHT, pygame.K_DOWN: DOWN, pygame.K_LEFT: LEFT}
@@ -31,7 +33,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--agent",
-        choices=["human", "random", "greedy", "q_learning", "ddqn"],
+        choices=["human", "random", "greedy", "q_learning", "ddqn", "ppo"],
         default="human",
     )
     parser.add_argument("--size", type=int, default=10)
@@ -44,7 +46,7 @@ def main() -> None:
     parser.add_argument("--n-envs", type=int, default=32)
     args = parser.parse_args()
 
-    obs_mode = "grid" if args.agent == "ddqn" else "features"
+    obs_mode = "grid" if args.agent in ("ddqn", "ppo") else "features"
     SnakeEnv.metadata["render_fps"] = args.fps
     env = SnakeEnv(grid_size=args.size, obs_mode=obs_mode, render_mode="human")
     rng = np.random.default_rng(args.seed)
@@ -68,6 +70,16 @@ def main() -> None:
             ddqn_agent, history = train_ddqn(cfg)
             print(f"trained ddqn: {len(history)} episodes over {args.train_steps} steps")
         agents["ddqn"] = ddqn_agent
+    elif args.agent == "ppo":
+        cfg = PPOConfig(total_steps=args.train_steps, n_envs=args.n_envs, grid_size=args.size, seed=args.seed)
+        ppo_agent = PPOAgent(cfg)
+        if args.model is not None:
+            ppo_agent.load(str(args.model))
+            print(f"loaded model {args.model}")
+        else:
+            ppo_agent, history = train_ppo(cfg)
+            print(f"trained ppo: {len(history)} episodes over {args.train_steps} steps")
+        agents["ppo"] = ppo_agent
 
     for ep in range(args.episodes):
         obs, _ = env.reset(seed=args.seed + ep)
