@@ -1,0 +1,260 @@
+{
+  "random": {
+    "per_seed": [
+      {
+        "seeds": [
+          0
+        ],
+        "score_mean": 0.13333333333333333,
+        "score_std": 0.3681787005729087,
+        "steps_mean": 20.206666666666667,
+        "causes": {
+          "wall": 299,
+          "body": 1
+        }
+      },
+      {
+        "seeds": [
+          1
+        ],
+        "score_mean": 0.15333333333333332,
+        "score_std": 0.3603085097832443,
+        "steps_mean": 19.283333333333335,
+        "causes": {
+          "wall": 300
+        }
+      },
+      {
+        "seeds": [
+          2
+        ],
+        "score_mean": 0.17,
+        "score_std": 0.40137264480778956,
+        "steps_mean": 19.55,
+        "causes": {
+          "wall": 298,
+          "body": 2
+        }
+      },
+      {
+        "seeds": [
+          3
+        ],
+        "score_mean": 0.17666666666666667,
+        "score_std": 0.4067622838410115,
+        "steps_mean": 19.346666666666668,
+        "causes": {
+          "wall": 298,
+          "body": 2
+        }
+      },
+      {
+        "seeds": [
+          4
+        ],
+        "score_mean": 0.14,
+        "score_std": 0.3656956840507327,
+        "steps_mean": 18.343333333333334,
+        "causes": {
+          "wall": 299,
+          "body": 1
+        }
+      }
+    ],
+    "mean_score": 0.15466666666666667,
+    "std_score": 0.016679994670929073
+  },
+  "greedy": {
+    "per_seed": [
+      {
+        "seeds": [
+          0
+        ],
+        "score_mean": 17.773333333333333,
+        "score_std": 6.188318744932979,
+        "steps_mean": 141.20333333333335,
+        "causes": {
+          "body": 281,
+          "wall": 19
+        }
+      },
+      {
+        "seeds": [
+          1
+        ],
+        "score_mean": 17.87,
+        "score_std": 6.202131354085734,
+        "steps_mean": 142.07,
+        "causes": {
+          "body": 283,
+          "wall": 17
+        }
+      },
+      {
+        "seeds": [
+          2
+        ],
+        "score_mean": 17.976666666666667,
+        "score_std": 6.354220819441375,
+        "steps_mean": 143.42666666666668,
+        "causes": {
+          "body": 277,
+          "wall": 23
+        }
+      },
+      {
+        "seeds": [
+          3
+        ],
+        "score_mean": 17.93,
+        "score_std": 6.074408064439969,
+        "steps_mean": 141.56666666666666,
+        "causes": {
+          "body": 281,
+          "wall": 19
+        }
+      },
+      {
+        "seeds": [
+          4
+        ],
+        "score_mean": 17.44333333333333,
+        "score_std": 6.347187478630901,
+        "steps_mean": 138.16666666666666,
+        "causes": {
+          "body": 275,
+          "wall": 25
+        }
+      }
+    ],
+    "mean_score": 17.79866666666667,
+    "std_score": 0.1902232606409877
+  },
+  "astar": {
+    "per_seed": [
+      {
+        "seeds": [
+          0
+        ],
+        "score_mean": 33.08,
+        "score_std": 6.16227230816685,
+        "steps_mean": 342.13,
+        "causes": {
+          "wall": 132,
+          "body": 168
+        }
+      },
+      {
+        "seeds": [
+          1
+        ],
+        "score_mean": 32.97666666666667,
+        "score_std": 6.085183280358575,
+        "steps_mean": 339.7,
+        "causes": {
+          "body": 170,
+          "wall": 130
+        }
+      },
+      {
+        "seeds": [
+          2
+        ],
+        "score_mean": 33.39,
+        "score_std": 6.3632722190185556,
+        "steps_mean": 346.3933333333333,
+        "causes": {
+          "body": 163,
+          "wall": 137
+        }
+      },
+      {
+        "seeds": [
+          3
+        ],
+        "score_mean": 32.35333333333333,
+        "score_std": 6.222150396410838,
+        "steps_mean": 332.69,
+        "causes": {
+          "body": 170,
+          "wall": 130
+        }
+      },
+      {
+        "seeds": [
+          4
+        ],
+        "score_mean": 32.61333333333334,
+        "score_std": 6.100586492752607,
+        "steps_mean": 334.68666666666667,
+        "causes": {
+          "body": 164,
+          "wall": 136
+        }
+      }
+    ],
+    "mean_score": 32.882666666666665,
+    "std_score": 0.3627389633821483
+  },
+  "hamiltonian": {
+    "per_seed": [
+      {
+        "seeds": [
+          0
+        ],
+        "score_mean": 97.0,
+        "score_std": 0.0,
+        "steps_mean": 2425.28,
+        "causes": {
+          "win": 300
+        }
+      },
+      {
+        "seeds": [
+          1
+        ],
+        "score_mean": 97.0,
+        "score_std": 0.0,
+        "steps_mean": 2428.7066666666665,
+        "causes": {
+          "win": 300
+        }
+      },
+      {
+        "seeds": [
+          2
+        ],
+        "score_mean": 97.0,
+        "score_std": 0.0,
+        "steps_mean": 2422.54,
+        "causes": {
+          "win": 300
+        }
+      },
+      {
+        "seeds": [
+          3
+        ],
+        "score_mean": 97.0,
+        "score_std": 0.0,
+        "steps_mean": 2426.2266666666665,
+        "causes": {
+          "win": 300
+        }
+      },
+      {
+        "seeds": [
+          4
+        ],
+        "score_mean": 97.0,
+        "score_std": 0.0,
+        "steps_mean": 2449.2566666666667,
+        "causes": {
+          "win": 300
+        }
+      }
+    ],
+    "mean_score": 97.0,
+    "std_score": 0.0
+  }
+}
