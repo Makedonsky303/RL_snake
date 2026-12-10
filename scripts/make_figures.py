@@ -9,6 +9,7 @@ Inputs (any missing file is skipped):
     runs/ddqn_avgpool.json  scripts/train_ddqn.py --network avgpool (ablation)
     runs/ppo_results.json   scripts/train_ppo.py
     runs/q_tuning.json      scripts/tune_q_learning.py
+    runs/q_tuning_stage2.json  scripts/tune_q_learning.py --stage2-from ...
 """
 
 import argparse
@@ -124,7 +125,8 @@ def fig_causes(rows: list[dict], out: Path) -> None:
             if frac > 0:
                 ax.barh(i, frac * 100, left=left, height=0.6, color=color, edgecolor="white", linewidth=2)
                 if frac >= 0.08:
-                    ax.text(left + frac * 50, i, f"{frac * 100:.0f}%", ha="center", va="center", color="white", fontsize=8)
+                    ink = TEXT if cause == "win" else "white"
+                    ax.text(left + frac * 50, i, f"{frac * 100:.0f}%", ha="center", va="center", color=ink, fontsize=8)
             left += frac * 100
     ax.set_yticks(range(len(rows)), [r["name"] for r in rows])
     ax.set_xlim(0, 100)
@@ -160,7 +162,8 @@ def fig_learning_curves(panels: list[tuple[str, dict, str]], refs: dict, out: Pa
         ax.fill_between(x / 1e6, mean - std, mean + std, color=color, alpha=0.18, lw=0)
         for label, value in refs.items():
             ax.axhline(value, color=DARK_GRAY, lw=1, ls="--")
-            ax.text(x[-1] / 1e6, value + 0.6, f"{label} {value:.1f}", ha="right", va="bottom", color=MUTED, fontsize=8)
+            ax.text(0.01, value + 0.6, f"{label} {value:.1f}", ha="left", va="bottom", color=MUTED, fontsize=8,
+                    transform=ax.get_yaxis_transform())
         ax.set_title(f"{title} (mean ± std, {n} seeds)", loc="left", color=TEXT, fontsize=10)
         ax.set_xlabel("Environment transitions (millions)")
     axes[0][0].set_ylabel("Greedy evaluation score")
@@ -171,28 +174,32 @@ def fig_learning_curves(panels: list[tuple[str, dict, str]], refs: dict, out: Pa
 
 def fig_ddqn_ablation(spatial: dict, avgpool: dict, refs: dict, out: Path) -> None:
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    for label, data, color in (("spatial head (flatten)", spatial, ORANGE), ("global average pool", avgpool, DARK_GRAY)):
+    for label, data, color, dy in (
+        ("egocentric head", spatial, ORANGE, 1.2),
+        ("global average pool (original)", avgpool, DARK_GRAY, -9.5),
+    ):
         band = _curve_band(data["runs"])
         if band is None:
             continue
         x, mean, std, n = band
         ax.plot(x / 1e6, mean, color=color, lw=2, marker="o", ms=3)
         ax.fill_between(x / 1e6, mean - std, mean + std, color=color, alpha=0.15, lw=0)
-        ax.text(x[-1] / 1e6, mean[-1] + 1.0, f"{label} (n={n})", ha="right", color=TEXT, fontsize=9)
+        ax.text(x[-1] / 1e6, mean[-1] + dy, f"{label}, {n} seeds", ha="right", va="bottom", color=TEXT, fontsize=9)
     for label, value in refs.items():
         ax.axhline(value, color=GRAY, lw=1, ls="--")
-        ax.text(0, value + 0.5, f"{label} {value:.1f}", color=MUTED, fontsize=8)
+        ax.text(0.01, value + 0.5, f"{label} {value:.1f}", color=MUTED, fontsize=8, transform=ax.get_yaxis_transform())
     ax.set_xlabel("Environment transitions (millions)")
     ax.set_ylabel("Greedy evaluation score")
-    ax.set_title("DDQN: network head ablation", loc="left", color=TEXT)
+    ax.set_title("DDQN: network head ablation (mean ± std across seeds)", loc="left", color=TEXT)
     fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)
 
 
-def fig_q_tuning(tuning: dict, out: Path) -> None:
+def fig_q_tuning(tuning: dict, out: Path, chosen: dict | None = None) -> None:
+    """Heatmap over (alpha, gamma) for the step budget / decay of the chosen config."""
     table = tuning["results"]
-    best = table[0]
+    best = chosen or table[0]
     sub = [r for r in table if r["steps"] == best["steps"] and r["decay_fraction"] == best["decay_fraction"]]
     alphas = sorted({r["alpha"] for r in sub})
     gammas = sorted({r["gamma"] for r in sub})
@@ -206,6 +213,9 @@ def fig_q_tuning(tuning: dict, out: Path) -> None:
             v = grid[i, j]
             dark = v > np.nanmin(grid) + 0.6 * (np.nanmax(grid) - np.nanmin(grid))
             ax.text(j, i, f"{v:.1f}", ha="center", va="center", color="white" if dark else TEXT, fontsize=9)
+    if best["alpha"] in alphas and best["gamma"] in gammas:
+        j, i = alphas.index(best["alpha"]), gammas.index(best["gamma"])
+        ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, edgecolor=ORANGE, lw=2.5))
     ax.set_xticks(range(len(alphas)), [str(a) for a in alphas])
     ax.set_yticks(range(len(gammas)), [str(g) for g in gammas])
     ax.set_xlabel("learning rate α")
@@ -213,7 +223,7 @@ def fig_q_tuning(tuning: dict, out: Path) -> None:
     ax.grid(False)
     fig.colorbar(im, ax=ax, label="mean score (3 tuning seeds)")
     ax.set_title(
-        f"Q-learning grid search ({best['steps'] // 1000}k steps, ε-decay {best['decay_fraction']})",
+        f"Q-learning stage-1 grid ({best['steps'] // 1000}k steps, ε-decay {best['decay_fraction']}); box = chosen",
         loc="left",
         color=TEXT,
         fontsize=10,
@@ -268,11 +278,12 @@ def main() -> None:
         fig_causes(rows, figs / "death_causes.png")
         (runs / "results_table.md").write_text(results_table(rows), encoding="utf-8")
         print(results_table(rows))
-    fig_learning_curves([("Tabular Q-learning", q, BLUE), ("Double DQN", ddqn, ORANGE)], refs, figs / "learning_curves.png")
+    fig_learning_curves([("Tabular Q-learning", q, BLUE), ("Double DQN (egocentric)", ddqn, ORANGE)], refs, figs / "learning_curves.png")
     if ddqn and ddqn_avg:
         fig_ddqn_ablation(ddqn, ddqn_avg, refs, figs / "ddqn_ablation.png")
+    stage2 = load(runs / "q_tuning_stage2.json")
     if tuning:
-        fig_q_tuning(tuning, figs / "q_tuning.png")
+        fig_q_tuning(tuning, figs / "q_tuning.png", stage2["results"][0] if stage2 else None)
     print(f"figures in {figs}")
 
 

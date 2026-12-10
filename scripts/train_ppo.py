@@ -31,9 +31,14 @@ def main() -> None:
     parser.add_argument("--value-coef", type=float, default=0.5)
     parser.add_argument("--eval-episodes", type=int, default=200)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0])
+    parser.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = torch default)")
     parser.add_argument("--save", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
+    if args.threads > 0:
+        import torch
+
+        torch.set_num_threads(args.threads)
 
     results = []
     last_agent = None
@@ -65,7 +70,12 @@ def main() -> None:
             n_envs=args.n_envs,
             seed=1000 + seed,
         )
-        result = {"seed": seed, "train_episodes": int(len(history)), "eval": stats.as_dict()}
+        result = {
+            "seed": seed,
+            "train_episodes": int(len(history)),
+            "eval": stats.as_dict(),
+            "eval_scores": stats.scores,
+        }
         results.append(result)
         print(
             f"seed {seed}: train episodes {len(history)}, "
@@ -74,6 +84,7 @@ def main() -> None:
 
     means = [r["eval"]["score_mean"] for r in results]
     summary = {
+        "agent": "ppo",
         "config": {
             "steps": args.steps,
             "n_envs": args.n_envs,
@@ -91,6 +102,7 @@ def main() -> None:
             "seeds": args.seeds,
         },
         "mean_score_across_seeds": sum(means) / len(means),
+        "std_score_across_seeds": (sum((m - sum(means) / len(means)) ** 2 for m in means) / len(means)) ** 0.5,
         "runs": results,
     }
     print(f"mean across seeds: {summary['mean_score_across_seeds']:.2f}")
