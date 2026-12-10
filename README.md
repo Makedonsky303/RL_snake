@@ -73,8 +73,18 @@ Reproducibility: `SnakeEnv.reset(seed=...)` and `VecSnakeEnv(seed=...)` fully de
 python scripts/evaluate_baselines.py --episodes 300 --seeds 0 1 2
 ```
 
-`snake_rl.agents` includes `RandomAgent` and `GreedyAgent` (feature-based: moves
-toward food, avoids immediate danger).
+`snake_rl.agents` includes four hand-written baselines:
+
+- `RandomAgent` — uniform actions (lower bound).
+- `GreedyAgent` — feature-based: moves toward food, avoids immediate danger.
+- `AStarAgent` — grid-based A* to the food, takes a step only if the tail stays
+  reachable (flood-fill check); otherwise keeps the most space reachable.
+- `HamiltonianAgent` — follows a fixed cycle through every cell (even board
+  sizes). It never collides and usually fills the board, but is slow: the upper
+  bound on score / lower bound on efficiency.
+
+Preliminary (10×10, 100 episodes, seed 0): random 0.10, greedy 16.3, A* 32.7,
+Hamiltonian 97.0 (100/100 wins).
 
 ## Tabular Q-learning
 
@@ -120,6 +130,7 @@ snake_rl/env.py       SnakeEnv (gymnasium.Env) and VecSnakeEnv
 snake_rl/agents/      baselines + Q-learning + DDQN + shared helpers
   common.py           seeding, EpisodeStats, evaluate(), evaluate_seeds()
   baselines.py        RandomAgent, GreedyAgent
+  planners.py         AStarAgent (tail check), HamiltonianAgent (fixed cycle)
   q_learning.py       tabular Q-learning
   networks.py         QNetwork CNN + ActorCritic CNN
   replay_buffer.py    fixed-size replay buffer

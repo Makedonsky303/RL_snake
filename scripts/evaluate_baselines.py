@@ -1,4 +1,4 @@
-"""Evaluate the random and greedy baselines on fresh episodes.
+"""Evaluate the hand-written baselines on fresh episodes.
 
     python scripts/evaluate_baselines.py
     python scripts/evaluate_baselines.py --episodes 500 --seeds 0 1 2 3 4
@@ -10,7 +10,21 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from snake_rl.agents import GreedyAgent, RandomAgent, evaluate_seeds  # noqa: E402
+from snake_rl.agents import (  # noqa: E402
+    AStarAgent,
+    GreedyAgent,
+    HamiltonianAgent,
+    RandomAgent,
+    evaluate_seeds,
+)
+
+# name -> (factory, observation mode)
+BASELINES = (
+    ("random", lambda seed: RandomAgent(), "features"),
+    ("greedy", lambda seed: GreedyAgent(), "features"),
+    ("astar", lambda seed: AStarAgent(), "grid"),
+    ("hamiltonian", lambda seed: HamiltonianAgent(), "grid"),
+)
 
 
 def main() -> None:
@@ -23,13 +37,13 @@ def main() -> None:
     args = parser.parse_args()
 
     results = {}
-    for name, factory in (("random", lambda seed: RandomAgent()),
-                          ("greedy", lambda seed: GreedyAgent())):
+    for name, factory, obs_mode in BASELINES:
         stats = evaluate_seeds(
             factory,
             seeds=tuple(args.seeds),
             episodes=args.episodes,
             grid_size=args.size,
+            obs_mode=obs_mode,
             n_envs=args.n_envs,
         )
         scores = [s.mean_score for s in stats]

@@ -3,6 +3,8 @@
     python scripts/play.py                 # you play: arrow keys, Esc to quit
     python scripts/play.py --agent random  # watch a random agent
     python scripts/play.py --agent greedy  # watch the greedy baseline
+    python scripts/play.py --agent astar   # A* with tail check
+    python scripts/play.py --agent hamiltonian  # safe fixed cycle
     python scripts/play.py --agent q_learning --q-table runs/q.npy
     python scripts/play.py --agent ddqn --model runs/ddqn.pt
     python scripts/play.py --agent ppo --model runs/ppo.pt
@@ -18,7 +20,7 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from snake_rl import SnakeEnv  # noqa: E402
-from snake_rl.agents import GreedyAgent, RandomAgent  # noqa: E402
+from snake_rl.agents import AStarAgent, GreedyAgent, HamiltonianAgent, RandomAgent  # noqa: E402
 from snake_rl.agents.q_learning import QLearningAgent, QLearningConfig, train_q_learning  # noqa: E402
 from snake_rl.agents.ddqn import DDQNAgent, DDQNConfig, train_ddqn  # noqa: E402
 from snake_rl.agents.ppo import PPOAgent, PPOConfig, train_ppo  # noqa: E402
@@ -33,7 +35,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--agent",
-        choices=["human", "random", "greedy", "q_learning", "ddqn", "ppo"],
+        choices=["human", "random", "greedy", "astar", "hamiltonian", "q_learning", "ddqn", "ppo"],
         default="human",
     )
     parser.add_argument("--size", type=int, default=10)
@@ -46,11 +48,16 @@ def main() -> None:
     parser.add_argument("--n-envs", type=int, default=32)
     args = parser.parse_args()
 
-    obs_mode = "grid" if args.agent in ("ddqn", "ppo") else "features"
+    obs_mode = "grid" if args.agent in ("astar", "hamiltonian", "ddqn", "ppo") else "features"
     SnakeEnv.metadata["render_fps"] = args.fps
     env = SnakeEnv(grid_size=args.size, obs_mode=obs_mode, render_mode="human")
     rng = np.random.default_rng(args.seed)
-    agents = {"random": RandomAgent(), "greedy": GreedyAgent()}
+    agents = {
+        "random": RandomAgent(),
+        "greedy": GreedyAgent(),
+        "astar": AStarAgent(),
+        "hamiltonian": HamiltonianAgent(),
+    }
     if args.agent == "q_learning":
         if args.q_table is not None:
             q_agent = QLearningAgent.load(args.q_table)
