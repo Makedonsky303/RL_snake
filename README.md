@@ -6,7 +6,7 @@ A fast, fully vectorized Snake environment with a Gymnasium API, built for the R
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q tests          # 20 tests
+python -m pytest -q tests          # 38 tests
 python scripts/play.py             # play yourself (arrow keys)
 python scripts/play.py --agent random
 python scripts/benchmark.py        # throughput per observation mode
