@@ -4,6 +4,11 @@ RL26 endterm project: a fast, vectorized Snake environment (Gymnasium API) and
 a comparison of **tabular Q-learning**, **Double DQN** and **PPO** against four
 hand-written baselines. The full write-up is in **[REPORT.md](REPORT.md)**.
 
+<p align="center">
+  <a href="runs/demo/demo_video.mp4"><img src="runs/demo/demo_readme.gif" width="360" alt="Demo: greedy, Q-learning, Double DQN and A* playing Snake"></a>
+  <br><sub>Greedy, Q-learning, Double DQN (main method) and A* playing on a 10×10 board. Click for the MP4.</sub>
+</p>
+
 ## Results at a glance (10×10 board)
 
 Mean food eaten per game, ± std across seeds, 300 evaluation episodes per seed.
@@ -23,7 +28,8 @@ Full table, figures and discussion in [REPORT.md](REPORT.md).
 
 **Recorded demo (backup):** [`runs/demo/demo_video.mp4`](runs/demo/demo_video.mp4)
 (1 min 19 s: greedy, Q-learning, DDQN ×2, A*, each with its live score),
-recorded with OBS from `python scripts/demo_window.py`. A side-by-side GIF is
+recorded with OBS from `python scripts/demo_window.py`; the GIF at the top is the
+same recording. A side-by-side GIF is
 in `runs/demo/demo.gif` (`python scripts/record_demo.py`).
 
 ## Setup
