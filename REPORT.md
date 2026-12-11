@@ -1,7 +1,7 @@
 # Learning to Play Snake with Reinforcement Learning
 
 RL26 Endterm Project, report
-Team: Alan, ‹teammate name›
+Team: Musabek Alan, Zhanazarov Iskander
 Repository: <https://github.com/Makedonsky303/RL_snake>
 
 **Summary.** We built a vectorized Snake environment and compared tabular
@@ -348,13 +348,10 @@ explain every algorithm, design choice and result.
 
 ## 11. Contributions
 
-‹Draft based on the git history; please check and adjust to the actual
-division of work, then delete this line.›
-
-- **‹teammate name›**: environment (`core.py`, `env.py`) and its tests, the
+- **Zhanazarov Iskander**: environment (`core.py`, `env.py`) and its tests, the
   four baselines, first implementations of Q-learning, DDQN and PPO, demo
   script, project proposal and first report draft.
-- **Alan**: code review and bug fixes (Q-learning update, DDQN
+- **Musabek Alan**: code review and bug fixes (Q-learning update, DDQN
   `learning_starts`, replay insert), hyperparameter tuning (two-stage
   Q-learning grid search, DDQN network-head and learning-rate study), the
   egocentric DDQN head, final 5-seed experiments, generalization test, figures,
