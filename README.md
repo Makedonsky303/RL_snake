@@ -21,8 +21,10 @@ Full table, figures and discussion in [REPORT.md](REPORT.md).
 
 ![Scores](runs/figures/scores.png)
 
-A side-by-side recording of the agents is in `runs/demo/demo.gif`
-(`python scripts/record_demo.py`).
+**Recorded demo (backup):** [`runs/demo/demo_video.mp4`](runs/demo/demo_video.mp4)
+(1 min 19 s: greedy, Q-learning, DDQN ×2, A*, each with its live score),
+recorded with OBS from `python scripts/demo_window.py`. A side-by-side GIF is
+in `runs/demo/demo.gif` (`python scripts/record_demo.py`).
 
 ## Setup
 
@@ -208,6 +210,7 @@ scripts/
   merge_runs.py            join per-seed result files
   eval_generalization.py   10x10-trained agents on a bigger board
   record_demo.py           side-by-side GIF of the agents (backup demo)
+  demo_window.py           one window, agents one after another with captions (for recording)
   make_figures.py          all figures + results table from runs/*.json
   benchmark.py             steps per second per observation mode
 tests/                     environment, agents, Q-learning, DDQN, PPO, planners (44 tests)
@@ -216,7 +219,8 @@ runs/                      saved results (JSON), figures, demo models
   parts/                   per-seed DDQN results and models
   ddqn_tuning/             DDQN tuning runs
   figures/                 report figures; results_table.md is next to them in runs/
-  demo/demo.gif            recorded demo (backup)
+  demo/demo_video.mp4      recorded demo video (backup)
+  demo/demo.gif            side-by-side GIF of the agents
 REPORT.md                  the report
 project_proposal.ipynb     the project proposal
 ```
