@@ -31,7 +31,13 @@ Thumbs.db
 # Local tool/runtime artifacts
 .github/
 
-# Training outputs (models, q-tables, logs)
-runs/
+# Training outputs. The final results JSON, figures and the two small demo
+# models in runs/ are committed (the report cites them); logs and any other
+# models / q-tables stay local.
+runs/**/*.log
+*.log
 *.pt
 *.npy
+!runs/q.npy
+!runs/ddqn.pt
+!runs/parts/ddqn_avgpool_s*.pt

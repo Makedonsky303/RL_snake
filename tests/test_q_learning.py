@@ -1,7 +1,13 @@
 import numpy as np
 
 from snake_rl.agents.common import evaluate
-from snake_rl.agents.q_learning import QLearningAgent, QLearningConfig, linear_epsilon, train_q_learning
+from snake_rl.agents.q_learning import (
+    QLearningAgent,
+    QLearningConfig,
+    linear_epsilon,
+    q_update,
+    train_q_learning,
+)
 
 
 def test_linear_epsilon_decays_and_clamps():
@@ -33,3 +39,22 @@ def test_trained_q_learning_beats_random():
     agent, _ = train_q_learning(QLearningConfig(episodes_steps=2000, n_envs=16, grid_size=10, seed=0))
     stats = evaluate(agent, episodes=60, grid_size=10, obs_mode="features", n_envs=16, seed=100)
     assert stats.mean_score >= 3.0
+
+
+
+def test_q_update_applies_duplicate_transitions_sequentially():
+    q = np.zeros((4, 3))
+    # Three parallel boards make the same transition (state 0, action 1, reward 1).
+    q_update(q, np.array([0, 0, 0]), np.array([1, 1, 1]), np.ones(3), np.array([2, 2, 2]),
+             np.ones(3), alpha=0.5, gamma=0.9)
+    # 0 -> 0.5 -> 0.75 -> 0.875; a vectorized `+=` would stop at 0.5.
+    assert q[0, 1] == 0.875
+
+
+def test_q_update_does_not_bootstrap_terminal():
+    q = np.zeros((4, 3))
+    q[2] = 10.0
+    q_update(q, np.array([0, 1]), np.array([0, 0]), np.array([-1.0, 0.0]), np.array([2, 2]),
+             np.array([0.0, 1.0]), alpha=1.0, gamma=0.9)
+    assert q[0, 0] == -1.0  # terminated: no future value
+    assert q[1, 0] == 9.0   # truncated / ongoing: bootstraps 0.9 * 10

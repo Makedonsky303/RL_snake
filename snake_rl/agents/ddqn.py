@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 
 import numpy as np
 import torch
@@ -32,6 +32,10 @@ class DDQNConfig:
     epsilon_end: float = 0.05
     epsilon_decay_fraction: float = 0.5
     seed: int = 0
+    network: str = "egocentric"  # "egocentric", "spatial" or "avgpool" (see QNetwork)
+    # Greedy evaluation during training (learning curve). 0 disables it.
+    eval_every: int = 0
+    eval_episodes: int = 100
 
     def obs_shape(self) -> tuple[int, int, int]:
         return (4, self.grid_size + 2, self.grid_size + 2)
@@ -49,14 +53,17 @@ class DDQNAgent:
     def __init__(self, cfg: DDQNConfig):
         self.cfg = cfg
         self.device = torch.device("cpu")
-        self.online = QNetwork(in_channels=4, n_actions=N_ACTIONS).to(self.device)
-        self.target = QNetwork(in_channels=4, n_actions=N_ACTIONS).to(self.device)
+        board = cfg.grid_size + 2
+        self.online = QNetwork(4, N_ACTIONS, head=cfg.network, board=board).to(self.device)
+        self.target = QNetwork(4, N_ACTIONS, head=cfg.network, board=board).to(self.device)
         self.target.load_state_dict(self.online.state_dict())
         self.optimizer = torch.optim.Adam(self.online.parameters(), lr=cfg.lr)
         self.loss_fn = nn.SmoothL1Loss()
         self.buffer = ReplayBuffer(cfg.buffer_size, cfg.obs_shape(), seed=cfg.seed)
         self.rng = np.random.default_rng(cfg.seed)
         self.steps = 0
+        # (transitions_seen, greedy_eval_mean_score) pairs filled during training.
+        self.eval_curve: list[tuple[int, float]] = []
 
     def act(
         self,
@@ -69,15 +76,16 @@ class DDQNAgent:
         Accepts a single observation or a batch. Same second-positional `rng`
         argument as the other agents, so shared evaluation helpers work.
         """
-        obs_batch = obs[None, ...] if obs.ndim == 3 else obs
-        if epsilon > 0.0:
-            rng = rng if rng is not None else self.rng
-            if rng.random() < epsilon:
-                return int(rng.integers(N_ACTIONS))
+        single = obs.ndim == 3
+        obs_batch = obs[None, ...] if single else obs
         with torch.no_grad():
             x = torch.as_tensor(obs_batch, dtype=torch.float32, device=self.device)
-            q = self.online(x)
-        return int(q.argmax(dim=1)[0]) if obs.ndim == 3 else q.argmax(dim=1).numpy()
+            actions = self.online(x).argmax(dim=1).numpy().astype(np.int64)
+        if epsilon > 0.0:
+            rng = rng if rng is not None else self.rng
+            explore = rng.random(len(actions)) < epsilon
+            actions[explore] = rng.integers(N_ACTIONS, size=int(explore.sum()))
+        return int(actions[0]) if single else actions
 
     def act_batch(self, obs: np.ndarray, epsilon: float = 0.0) -> np.ndarray:
         """Epsilon-greedy actions for a batch of grid observations (N, 4, H, W)."""
@@ -90,7 +98,7 @@ class DDQNAgent:
         return actions
 
     def _train_step(self) -> float | None:
-        if len(self.buffer) < self.cfg.batch_size:
+        if len(self.buffer) < max(self.cfg.batch_size, self.cfg.learning_starts):
             return None
         batch = self.buffer.sample(self.cfg.batch_size)
         obs = torch.as_tensor(batch["obs"], dtype=torch.float32, device=self.device)
@@ -115,11 +123,42 @@ class DDQNAgent:
         self.target.load_state_dict(self.online.state_dict())
 
     def save(self, path: str) -> None:
-        torch.save(self.online.state_dict(), path)
+        """Save weights together with the config, so the network can be rebuilt."""
+        torch.save({"config": asdict(self.cfg), "state_dict": self.online.state_dict()}, path)
 
     def load(self, path: str) -> None:
-        self.online.load_state_dict(torch.load(path, map_location=self.device))
+        checkpoint = torch.load(path, map_location=self.device)
+        state = checkpoint.get("state_dict", checkpoint) if isinstance(checkpoint, dict) else checkpoint
+        self.online.load_state_dict(state)
         self._sync_target()
+
+    @classmethod
+    def from_checkpoint(cls, path: str) -> "DDQNAgent":
+        """Build an agent with the architecture stored in the checkpoint."""
+        checkpoint = torch.load(path, map_location="cpu")
+        known = {f.name for f in fields(DDQNConfig)}
+        if isinstance(checkpoint, dict) and "config" in checkpoint:
+            cfg = DDQNConfig(**{k: v for k, v in checkpoint["config"].items() if k in known})
+        else:  # old format: bare state_dict of the global-average-pool network
+            cfg = DDQNConfig(network="avgpool")
+        agent = cls(cfg)
+        agent.load(path)
+        return agent
+
+
+def _greedy_score(agent: DDQNAgent, cfg: DDQNConfig) -> float:
+    """Mean greedy score on held-out evaluation seeds (never the training seed)."""
+    from snake_rl.agents.common import evaluate
+
+    stats = evaluate(
+        agent,
+        episodes=cfg.eval_episodes,
+        grid_size=cfg.grid_size,
+        obs_mode="grid",
+        n_envs=32,
+        seed=10_000 + cfg.seed,
+    )
+    return stats.mean_score
 
 
 def train_ddqn(config: DDQNConfig | None = None) -> tuple[DDQNAgent, np.ndarray]:
@@ -134,16 +173,9 @@ def train_ddqn(config: DDQNConfig | None = None) -> tuple[DDQNAgent, np.ndarray]
         epsilon = _epsilon(step, cfg)
         actions = agent.act_batch(obs, epsilon=epsilon)
         next_obs_all, reward, terminated, truncated, info = env.step(actions)
-        final_obs = info["final_obs"]
-
-        for i in range(cfg.n_envs):
-            agent.buffer.add(
-                obs[i],
-                int(actions[i]),
-                float(reward[i]),
-                final_obs[i],
-                bool(terminated[i]),
-            )
+        # Next state is final_obs: for finished envs it is the last frame of the
+        # old episode, not the first frame of the auto-reset one.
+        agent.buffer.add_batch(obs, actions, reward, info["final_obs"], terminated)
         obs = next_obs_all
 
         if step % cfg.train_freq == 0:
@@ -155,5 +187,7 @@ def train_ddqn(config: DDQNConfig | None = None) -> tuple[DDQNAgent, np.ndarray]
             history.append((step * cfg.n_envs, float(score)))
 
         agent.steps = step + 1
+        if cfg.eval_every and ((step + 1) % cfg.eval_every == 0 or step + 1 == cfg.total_steps):
+            agent.eval_curve.append(((step + 1) * cfg.n_envs, _greedy_score(agent, cfg)))
 
     return agent, np.array(history, dtype=np.float64)

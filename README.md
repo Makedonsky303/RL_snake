@@ -1,15 +1,117 @@
-# Snake RL — environment
+# Snake RL
 
-A fast, fully vectorized Snake environment with a Gymnasium API, built for the RL26 endterm project.
+RL26 endterm project: a fast, vectorized Snake environment (Gymnasium API) and
+a comparison of **tabular Q-learning**, **Double DQN** and **PPO** against four
+hand-written baselines. The full write-up is in **[REPORT.md](REPORT.md)**.
+
+## Results at a glance (10×10 board)
+
+Mean food eaten per game, ± std across seeds, 300 evaluation episodes per seed.
+Full table, figures and discussion in [REPORT.md](REPORT.md).
+
+| Agent | Seeds | Mean score ± std across seeds |
+|---|---|---|
+| Random | 5 | 0.15 ± 0.02 |
+| PPO (preliminary, 0.2 M transitions) | 3 | 2.48 ± 0.10 |
+| Greedy heuristic | 5 | 17.80 ± 0.19 |
+| Tabular Q-learning (tuned) | 5 | 18.93 ± 0.61 |
+| **Double DQN, egocentric CNN (main method)** | 5 | **25.48 ± 1.14** |
+| A* + tail check (planner) | 5 | 32.88 ± 0.36 |
+| Hamiltonian cycle | 5 | 97.00 ± 0.00 |
+
+![Scores](runs/figures/scores.png)
+
+A side-by-side recording of the agents is in `runs/demo/demo.gif`
+(`python scripts/record_demo.py`).
 
 ## Setup
 
-```bash
+Python 3.10–3.12. A virtual environment is recommended.
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest -q tests          # 38 tests
-python scripts/play.py             # play yourself (arrow keys)
-python scripts/play.py --agent random
-python scripts/benchmark.py        # throughput per observation mode
+```
+
+Linux / macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+PyTorch is only needed for DDQN / PPO; a CPU build is enough
+(`pip install torch --index-url https://download.pytorch.org/whl/cpu`).
+
+```bash
+python -m pytest -q tests          # 44 tests, ~2 min
+```
+
+## Live demo
+
+Trained models are committed in `runs/`, so the demo needs no training.
+
+```bash
+python scripts/play.py                                        # play yourself (arrow keys)
+python scripts/play.py --agent ddqn --model runs/ddqn.pt      # main method: egocentric DDQN
+python scripts/play.py --agent q_learning --q-table runs/q.npy
+python scripts/play.py --agent greedy                         # also: random, astar, hamiltonian
+python scripts/play.py --agent q_learning --train-steps 30000 # retrain Q-learning live (~25 s)
+```
+
+`--fps` sets the speed, `--episodes` the number of games.
+
+## Reproduce the report
+
+Every result file in `runs/` comes from these commands (seeds and all settings
+are fixed, so they reproduce the same numbers). Times are for a 4-core CPU.
+
+```bash
+# Baselines, 5 seeds (~6 min)
+python scripts/evaluate_baselines.py --episodes 300 --seeds 0 1 2 3 4 --out runs/baselines.json
+
+# Q-learning tuning: stage 1 grid on seeds 100-102, stage 2 top-5 on seeds 200-204 (~15 min)
+python scripts/tune_q_learning.py --out runs/q_tuning.json
+python scripts/tune_q_learning.py --stage2-from runs/q_tuning.json --out runs/q_tuning_stage2.json
+
+# Q-learning final, tuned config, 5 seeds (~2 min)
+python scripts/train_q_learning.py --steps 30000 --n-envs 32 --alpha 0.05 --gamma 0.8 \
+    --decay-fraction 0.6 --eps-end 0.01 --eval-episodes 300 --eval-every 1500 \
+    --seeds 0 1 2 3 4 --save runs/q.npy --out runs/q_results.json
+
+# DDQN tuning runs (seed 100, 25k steps each; one per network head / lr)
+python scripts/train_ddqn.py --steps 25000 --seeds 100 --eval-every 2500 --threads 1 \
+    --network egocentric --lr 1e-3 --out runs/ddqn_tuning/E_egocentric_lr1e-3.json
+#   ... same with --network avgpool / spatial, --lr 3e-4, --gamma 0.95 (see runs/ddqn_tuning/)
+
+# DDQN final: one process per seed (~45 min each, run them in parallel), then merge
+python scripts/train_ddqn.py --steps 50000 --n-envs 32 --network egocentric --lr 1e-3 \
+    --eval-every 5000 --threads 1 --seeds 0 --out runs/parts/ddqn_ego_s0.json --save runs/parts/ddqn_ego_s0.pt
+#   ... seeds 1-4 likewise
+python scripts/merge_runs.py runs/ddqn_results.json "runs/parts/ddqn_ego_s*.json"
+
+# DDQN ablation: original average-pool head, seeds 0-2, same budget
+python scripts/train_ddqn.py --steps 50000 --n-envs 32 --network avgpool --lr 1e-3 \
+    --eval-every 5000 --threads 1 --seeds 0 --out runs/parts/ddqn_avgpool_s0.json --save runs/parts/ddqn_avgpool_s0.pt
+#   ... seeds 1-2 likewise
+python scripts/merge_runs.py runs/ddqn_avgpool.json "runs/parts/ddqn_avgpool_s*.json"
+
+# Zero-shot generalization to 15x15 (uses the avgpool models and runs/q.npy)
+python scripts/eval_generalization.py --size 15 --out runs/generalization.json
+
+# PPO, 3 seeds in parallel (~20 min), then merge
+python scripts/train_ppo.py --steps 200000 --n-envs 64 --rollout-steps 128 --lr 3e-4 \
+    --entropy-coef 0.02 --shaping potential --shaping-scale 0.3 --eval-episodes 300 \
+    --threads 1 --seeds 0 --out runs/parts/ppo_s0.json --save runs/parts/ppo_s0.pt
+#   ... seeds 1-2 likewise
+python scripts/merge_runs.py runs/ppo_results.json "runs/parts/ppo_s*.json"
+
+# All figures + results table (runs/figures/*.png, runs/results_table.md)
+python scripts/make_figures.py
 ```
 
 ## Usage
@@ -35,7 +137,7 @@ s = features_to_index(SnakeEnv(obs_mode="features").reset(seed=0)[0])
 
 `gymnasium.make("Snake-v0", ...)` also works after `import snake_rl`.
 
-## MDP definition (for the report)
+## MDP definition
 
 **State.** The full board: snake body cells with their order, the head, the heading and the food position. The agent sees one of three observations of it:
 
@@ -45,7 +147,7 @@ s = features_to_index(SnakeEnv(obs_mode="features").reset(seed=0)[0])
 | `grid` | (4, N+2, N+2) float32 | head, body (k/length, fades toward tail), food, wall border |
 | `pixels` | ((N+2)·c, (N+2)·c, 3) uint8 | RGB image, `c = pixel_cell` |
 
-The `features` view is only partially observable (it cannot see the body beyond one cell). That is the classic source of self-trapping and a good point for the limitations section. The grid has a wall border, so a fully convolutional network trained on 10×10 can run unchanged on 15×15.
+The `features` view is only partially observable (it cannot see the body beyond one cell). That is the classic source of self-trapping and a good point for the limitations section. The grid has a wall border, so a network without a fixed-size dense layer (the `avgpool` DDQN head) trained on 10×10 can run unchanged on 15×15.
 
 **Actions.** Relative: 0 straight, 1 turn right, 2 turn left. Reversing into the neck is impossible by construction.
 
@@ -67,84 +169,54 @@ All rules live in `snake_rl/core.py` (`SnakeCore`), which steps a batch of board
 
 Reproducibility: `SnakeEnv.reset(seed=...)` and `VecSnakeEnv(seed=...)` fully determine food placement; tests check identical rollouts for identical seeds.
 
-## Baselines
+## Agents
 
-```bash
-python scripts/evaluate_baselines.py --episodes 300 --seeds 0 1 2
-```
+| Agent | Observation | File | Notes |
+|---|---|---|---|
+| Random | features | `agents/baselines.py` | lower bound |
+| Greedy | features | `agents/baselines.py` | toward food, avoids immediate death |
+| A* + tail check | grid | `agents/planners.py` | path to food only if the tail stays reachable (flood fill) |
+| Hamiltonian | grid | `agents/planners.py` | fixed cycle through all cells; never dies, very slow |
+| Tabular Q-learning | features | `agents/q_learning.py` | 2048×3 table (256 reachable states), sequential per-board updates |
+| **Double DQN** | grid | `agents/ddqn.py`, `networks.py` | CNN, replay, target net, Double-DQN target; `--network egocentric` (default) / `spatial` / `avgpool` |
+| PPO | grid | `agents/ppo.py` | actor-critic CNN, GAE, clipped objective (preliminary) |
 
-`snake_rl.agents` includes four hand-written baselines:
-
-- `RandomAgent` — uniform actions (lower bound).
-- `GreedyAgent` — feature-based: moves toward food, avoids immediate danger.
-- `AStarAgent` — grid-based A* to the food, takes a step only if the tail stays
-  reachable (flood-fill check); otherwise keeps the most space reachable.
-- `HamiltonianAgent` — follows a fixed cycle through every cell (even board
-  sizes). It never collides and usually fills the board, but is slow: the upper
-  bound on score / lower bound on efficiency.
-
-Preliminary (10×10, 100 episodes, seed 0): random 0.10, greedy 16.3, A* 32.7,
-Hamiltonian 97.0 (100/100 wins).
-
-## Tabular Q-learning
-
-```bash
-python scripts/train_q_learning.py --steps 10000 --n-envs 32 --seeds 0 1 2
-python scripts/play.py --agent q_learning --q-table runs/q.npy
-```
-
-The Q-learning agent uses the 11-feature observation and a 2048 x 3 table. It
-bootstraps from `info["final_obs"]` on truncation, but not on true termination.
-
-## Double DQN
-
-```bash
-python scripts/train_ddqn.py --steps 50000 --n-envs 32 --seeds 0 1 2 \
-    --save runs/ddqn.pt --out runs/ddqn_results.json
-python scripts/play.py --agent ddqn --model runs/ddqn.pt
-```
-
-Double DQN uses the 4-channel grid observation and a small CNN (PyTorch, CPU
-friendly). The replay buffer stores `info["final_obs"]` as the next state and
-only blocks bootstrapping on true termination (truncation bootstraps). The
-target is `r + gamma * Q_target(s', argmax_a Q_online(s', a))`.
-
-## PPO
-
-```bash
-python scripts/train_ppo.py --steps 200000 --n-envs 32 --seeds 0 1 2 \
-    --save runs/ppo.pt --out runs/ppo_results.json
-python scripts/play.py --agent ppo --model runs/ppo.pt
-```
-
-PPO uses the grid observation with a shared-trunk CNN actor-critic, GAE, and a
-clipped surrogate objective. Truncated episodes bootstrap the value from
-`info["final_obs"]`; terminated ones do not. Rollouts are collected across all
-vectorized envs and updated in shuffled minibatches for a few epochs.
+All learners bootstrap from `info["final_obs"]` after truncation (time limit)
+and never after termination (death or win).
 
 ## Layout
 
 ```
 snake_rl/core.py      game rules, observations, rendering (vectorized)
 snake_rl/env.py       SnakeEnv (gymnasium.Env) and VecSnakeEnv
-snake_rl/agents/      baselines + Q-learning + DDQN + shared helpers
+snake_rl/agents/
   common.py           seeding, EpisodeStats, evaluate(), evaluate_seeds()
   baselines.py        RandomAgent, GreedyAgent
   planners.py         AStarAgent (tail check), HamiltonianAgent (fixed cycle)
   q_learning.py       tabular Q-learning
-  networks.py         QNetwork CNN + ActorCritic CNN
+  networks.py         QNetwork (egocentric / spatial / avgpool heads), ActorCritic
   replay_buffer.py    fixed-size replay buffer
   ddqn.py             Double DQN agent + training loop
   ppo.py              PPO agent, rollout buffer, GAE + update
-tests/test_env.py     rules, observations, shaping, seeding, API checks
-tests/test_agents.py  baseline agent checks
-tests/test_q_learning.py  tabular Q-learning checks
-tests/test_ddqn.py    replay buffer, DDQN act/smoke training
-tests/test_ppo.py     PPO act/smoke training
-scripts/play.py       keyboard play / watch an agent (Q-learning, DDQN, PPO)
-scripts/benchmark.py  steps per second per observation mode
-scripts/evaluate_baselines.py  baseline evaluation
-scripts/train_q_learning.py  Q-learning training + evaluation
-scripts/train_ddqn.py  DDQN training + evaluation
-scripts/train_ppo.py  PPO training + evaluation
+scripts/
+  play.py                  keyboard play / watch any agent (live demo)
+  evaluate_baselines.py    baseline evaluation
+  tune_q_learning.py       two-stage Q-learning grid search
+  train_q_learning.py      Q-learning training + evaluation
+  train_ddqn.py            DDQN training + evaluation
+  train_ppo.py             PPO training + evaluation
+  merge_runs.py            join per-seed result files
+  eval_generalization.py   10x10-trained agents on a bigger board
+  record_demo.py           side-by-side GIF of the agents (backup demo)
+  make_figures.py          all figures + results table from runs/*.json
+  benchmark.py             steps per second per observation mode
+tests/                     environment, agents, Q-learning, DDQN, PPO, planners (44 tests)
+runs/                      saved results (JSON), figures, demo models
+  q.npy, ddqn.pt           models used in the demo (Q-learning seed 4, DDQN seed 0)
+  parts/                   per-seed DDQN results and models
+  ddqn_tuning/             DDQN tuning runs
+  figures/                 report figures; results_table.md is next to them in runs/
+  demo/demo.gif            recorded demo (backup)
+REPORT.md                  the report
+project_proposal.ipynb     the project proposal
 ```

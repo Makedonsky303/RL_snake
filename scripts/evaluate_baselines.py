@@ -9,6 +9,8 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from snake_rl.agents import (  # noqa: E402
     AStarAgent,
@@ -50,9 +52,10 @@ def main() -> None:
         results[name] = {
             "per_seed": [s.as_dict() for s in stats],
             "mean_score": sum(scores) / len(scores),
+            "std_score": float(np.std(scores)),
         }
         print(f"{name}: mean score {results[name]['mean_score']:.2f} "
-              f"over {len(stats)} seeds")
+              f"+/- {results[name]['std_score']:.2f} over {len(stats)} seeds")
 
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)

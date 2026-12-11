@@ -69,9 +69,8 @@ def main() -> None:
         agents["q_learning"] = q_agent
     elif args.agent == "ddqn":
         cfg = DDQNConfig(total_steps=args.train_steps, n_envs=args.n_envs, grid_size=args.size, seed=args.seed)
-        ddqn_agent = DDQNAgent(cfg)
         if args.model is not None:
-            ddqn_agent.load(str(args.model))
+            ddqn_agent = DDQNAgent.from_checkpoint(str(args.model))
             print(f"loaded model {args.model}")
         else:
             ddqn_agent, history = train_ddqn(cfg)

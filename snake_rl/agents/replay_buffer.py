@@ -37,6 +37,25 @@ class ReplayBuffer:
         self._idx = (i + 1) % self.capacity
         self._size = min(self._size + 1, self.capacity)
 
+    def add_batch(
+        self,
+        obs: np.ndarray,
+        actions: np.ndarray,
+        rewards: np.ndarray,
+        next_obs: np.ndarray,
+        terminated: np.ndarray,
+    ) -> None:
+        """Insert a batch of transitions (one per vectorized env) at once."""
+        n = len(actions)
+        idx = (self._idx + np.arange(n)) % self.capacity
+        self.obs[idx] = obs
+        self.next_obs[idx] = next_obs
+        self.actions[idx] = actions
+        self.rewards[idx] = rewards
+        self.terminated[idx] = terminated
+        self._idx = int((self._idx + n) % self.capacity)
+        self._size = min(self._size + n, self.capacity)
+
     def sample(self, batch_size: int) -> dict[str, np.ndarray]:
         idx = self.rng.integers(0, self._size, size=batch_size)
         return {
