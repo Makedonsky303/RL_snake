@@ -41,3 +41,4 @@ runs/**/*.log
 !runs/q.npy
 !runs/ddqn.pt
 !runs/parts/ddqn_avgpool_s*.pt
+!runs/q_room.npy
